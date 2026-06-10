@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guía: SharePoint → GitHub → Tablero</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,'Segoe UI',sans-serif;background:#f4f3ef;color:#1a1a18;font-size:15px;padding:2rem}
+.page{max-width:860px;margin:0 auto}
+h1{font-size:28px;font-weight:700;color:#042C53;margin-bottom:6px}
+.subtitle{font-size:15px;color:#5f5e5a;margin-bottom:32px}
+.arch{background:#042C53;border-radius:12px;padding:20px 28px;margin-bottom:36px;display:flex;align-items:center;justify-content:center;gap:0;flex-wrap:wrap}
+.arch-box{background:rgba(255,255,255,0.12);border-radius:8px;padding:14px 20px;text-align:center;color:#fff;min-width:130px}
+.arch-box .icon{font-size:28px;margin-bottom:6px}
+.arch-box .lbl{font-size:13px;font-weight:600;color:#B5D4F4}
+.arch-box .name{font-size:16px;font-weight:700}
+.arch-arrow{font-size:28px;color:#378ADD;padding:0 12px;align-self:center}
+.section{background:#fff;border:0.5px solid rgba(0,0,0,0.1);border-radius:12px;padding:24px 28px;margin-bottom:20px}
+.section-header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.step-num{background:#185FA5;color:#fff;font-size:16px;font-weight:700;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.section-title{font-size:18px;font-weight:700;color:#042C53}
+.section-sub{font-size:13px;color:#888780;margin-top:2px}
+ol{padding-left:20px;display:flex;flex-direction:column;gap:10px}
+ol li{font-size:14px;color:#1a1a18;line-height:1.6}
+.code{background:#f0efeb;border:1px solid rgba(0,0,0,0.1);border-radius:6px;padding:12px 16px;font-family:'Courier New',monospace;font-size:13px;color:#042C53;margin:10px 0;overflow-x:auto;white-space:pre}
+.badge{display:inline-block;padding:2px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.badge-blue{background:#e6f1fb;color:#185FA5}
+.badge-green{background:#e6f8f2;color:#0F6E56}
+.badge-orange{background:#fef3e6;color:#854F0B}
+.tip{background:#fffbe6;border-left:4px solid #EF9F27;padding:12px 16px;border-radius:0 8px 8px 0;font-size:13px;color:#854F0B;margin:12px 0}
+.img-placeholder{background:#f0efeb;border:2px dashed #B5D4F4;border-radius:8px;padding:20px;text-align:center;font-size:13px;color:#888780;margin:12px 0}
+.divider{border:none;border-top:1px solid rgba(0,0,0,0.08);margin:16px 0}
+strong{font-weight:700}
+a{color:#185FA5}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>📋 Guía de integración: SharePoint → GitHub → Tablero</h1>
+  <p class="subtitle">Configura la actualización automática del Tablero de Seguridad COVISA</p>
+
+  <!-- ARQUITECTURA -->
+  <div class="arch">
+    <div class="arch-box">
+      <div class="icon">📊</div>
+      <div class="lbl">Origen de datos</div>
+      <div class="name">SharePoint</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">⚡</div>
+      <div class="lbl">Automatización</div>
+      <div class="name">Power Automate</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">🐙</div>
+      <div class="lbl">Repositorio</div>
+      <div class="name">GitHub</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">🌐</div>
+      <div class="lbl">Publicación</div>
+      <div class="name">GitHub Pages</div>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-box">
+      <div class="icon">🛡️</div>
+      <div class="lbl">Resultado</div>
+      <div class="name">Tablero Live</div>
+    </div>
+  </div>
+
+  <!-- PASO 1: GitHub -->
+  <div class="section">
+    <div class="section-header">
+      <div class="step-num">1</div>
+      <div>
+        <div class="section-title">Crear repositorio en GitHub</div>
+        <div class="section-sub">Tiempo estimado: 5 minutos</div>
+      </div>
+    </div>
+    <ol>
+      <li>Ir a <strong>github.com</strong> → iniciar sesión (o crear cuenta gratuita)</li>
+      <li>Clic en <strong>"New repository"</strong> → nombre sugerido: <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">tablero-seguridad-covisa</code></li>
+      <li>Marcar como <strong>Public</strong> (necesario para GitHub Pages gratuito)</li>
+      <li>Clic en <strong>"Create repository"</strong></li>
+      <li>Subir los archivos descargados de este chat:
+        <ul style="margin-top:6px;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+          <li><span class="badge badge-blue">index.html</span> → renombrar <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">tablero_seguridad.html</code> a <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">index.html</code></li>
+          <li><span class="badge badge-orange">OBSERVACIONES_SEGURIDAD.xlsx</span> → subir la planilla actual</li>
+          <li><span class="badge badge-green">.github/workflows/sync-sharepoint.yml</span> → crear la carpeta y subir el archivo</li>
+        </ul>
+      </li>
+    </ol>
+    <div class="tip">💡 Para subir archivos: en tu repositorio, clic en <strong>"Add file" → "Upload files"</strong></div>
+  </div>
+
+  <!-- PASO 2: GitHub Pages -->
+  <div class="section">
+    <div class="section-header">
+      <div class="step-num">2</div>
+      <div>
+        <div class="section-title">Activar GitHub Pages</div>
+        <div class="section-sub">Publica el tablero como sitio web</div>
+      </div>
+    </div>
+    <ol>
+      <li>En tu repositorio → pestaña <strong>Settings</strong></li>
+      <li>En el menú izquierdo → <strong>Pages</strong></li>
+      <li>En <strong>"Source"</strong> → seleccionar <strong>"Deploy from a branch"</strong></li>
+      <li>Branch: <strong>main</strong> → carpeta: <strong>/ (root)</strong> → clic <strong>Save</strong></li>
+      <li>Esperar ~2 minutos → aparecerá la URL del tablero:</li>
+    </ol>
+    <div class="code">https://TU_USUARIO.github.io/tablero-seguridad-covisa/</div>
+    <div class="tip">✅ Una vez activado, el tablero carga el Excel automáticamente desde el repositorio cada vez que se abre.</div>
+  </div>
+
+  <!-- PASO 3: GitHub Token -->
+  <div class="section">
+    <div class="section-header">
+      <div class="step-num">3</div>
+      <div>
+        <div class="section-title">Crear GitHub Personal Access Token</div>
+        <div class="section-sub">Permite que Power Automate escriba en el repositorio</div>
+      </div>
+    </div>
+    <ol>
+      <li>GitHub → clic en tu foto de perfil → <strong>Settings</strong></li>
+      <li>Menú izquierdo → <strong>Developer settings</strong> (al final)</li>
+      <li><strong>Personal access tokens</strong> → <strong>Tokens (classic)</strong> → <strong>Generate new token</strong></li>
+      <li>Nombre: <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">covisa-sharepoint-sync</code></li>
+      <li>Expiración: <strong>No expiration</strong> (o 1 año)</li>
+      <li>Permisos: marcar solo <strong>repo</strong> (acceso completo al repositorio)</li>
+      <li>Clic <strong>"Generate token"</strong> → <strong>copiar el token</strong> (solo se muestra una vez)</li>
+    </ol>
+    <div class="tip">⚠ Guarda el token en un lugar seguro. Lo necesitas en el Paso 4.</div>
+  </div>
+
+  <!-- PASO 4: Power Automate -->
+  <div class="section">
+    <div class="section-header">
+      <div class="step-num">4</div>
+      <div>
+        <div class="section-title">Crear flujo en Power Automate</div>
+        <div class="section-sub">Sincroniza automáticamente cuando el Excel cambia en SharePoint</div>
+      </div>
+    </div>
+    <ol>
+      <li>Ir a <a href="https://make.powerautomate.com" target="_blank"><strong>make.powerautomate.com</strong></a> → iniciar sesión con tu cuenta COVISA</li>
+      <li>Clic en <strong>"Crear"</strong> → <strong>"Flujo de nube automatizado"</strong></li>
+      <li>Nombre: <strong>Sync Observaciones Seguridad → GitHub</strong></li>
+      <li><strong>Desencadenador:</strong> buscar <strong>"SharePoint"</strong> → seleccionar <strong>"Cuando se modifica un archivo (solo propiedades)"</strong>
+        <div class="code">Dirección del sitio: https://covisacl.sharepoint.com/...
+Nombre de la biblioteca: Documentos (o donde esté el xlsx)</div>
+      </li>
+      <hr class="divider">
+      <li><strong>Acción 1:</strong> SharePoint → <strong>"Obtener contenido del archivo"</strong>
+        <div class="code">Dirección del sitio: (misma del trigger)
+Identificador de archivo: (seleccionar del trigger)</div>
+      </li>
+      <hr class="divider">
+      <li><strong>Acción 2:</strong> Variables → <strong>"Inicializar variable"</strong>
+        <div class="code">Nombre: file_base64
+Tipo: Cadena
+Valor: @{base64(body('Obtener_contenido_del_archivo'))}</div>
+      </li>
+      <hr class="divider">
+      <li><strong>Acción 3:</strong> HTTP → <strong>"HTTP"</strong> (llamada a GitHub API)
+        <div class="code">Método: POST
+URI: https://api.github.com/repos/TU_USUARIO/tablero-seguridad-covisa/dispatches
+Encabezados:
+  Authorization: token TU_TOKEN_GITHUB
+  Accept: application/vnd.github.v3+json
+  Content-Type: application/json
+Cuerpo:
+{
+  "event_type": "sharepoint-update",
+  "client_payload": {
+    "file_base64": "@{variables('file_base64')}"
+  }
+}</div>
+      </li>
+      <li>Clic <strong>"Guardar"</strong> → el flujo está activo</li>
+    </ol>
+    <div class="tip">💡 Reemplaza <strong>TU_USUARIO</strong> y <strong>TU_TOKEN_GITHUB</strong> con tus datos reales del Paso 3.</div>
+  </div>
+
+  <!-- PASO 5: Verificación -->
+  <div class="section">
+    <div class="section-header">
+      <div class="step-num">5</div>
+      <div>
+        <div class="section-title">Verificar que todo funciona</div>
+        <div class="section-sub">Prueba el flujo completo</div>
+      </div>
+    </div>
+    <ol>
+      <li>Abre la planilla en SharePoint y agrega una fila de prueba → guarda</li>
+      <li>En Power Automate → <strong>Historial de ejecuciones</strong> → verifica que el flujo se ejecutó (✅ verde)</li>
+      <li>En GitHub → pestaña <strong>Actions</strong> → verifica que el workflow <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">sync-sharepoint.yml</code> se ejecutó</li>
+      <li>En GitHub → verifica que <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">OBSERVACIONES_SEGURIDAD.xlsx</code> tiene un nuevo commit</li>
+      <li>Abre tu tablero en <code style="background:#f0efeb;padding:2px 6px;border-radius:4px">https://TU_USUARIO.github.io/tablero-seguridad-covisa/</code> → debería mostrar los datos actualizados</li>
+    </ol>
+    <div class="tip">✅ Desde este momento, cada vez que alguien edita la planilla en SharePoint, el tablero se actualiza automáticamente en ~2-3 minutos.</div>
+  </div>
+
+  <!-- RESUMEN -->
+  <div style="background:#042C53;border-radius:12px;padding:20px 28px;color:#fff;margin-bottom:20px;">
+    <div style="font-size:16px;font-weight:700;margin-bottom:12px;">📌 Archivos que debes subir a GitHub</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;">
+        <span style="font-size:20px;">📄</span>
+        <div><strong style="color:#B5D4F4">index.html</strong><br><span style="color:#85B7EB;font-size:13px;">El tablero de seguridad (renombrado desde tablero_seguridad.html)</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;">
+        <span style="font-size:20px;">📊</span>
+        <div><strong style="color:#B5D4F4">OBSERVACIONES_SEGURIDAD.xlsx</strong><br><span style="color:#85B7EB;font-size:13px;">La planilla actual descargada de SharePoint</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;font-size:14px;">
+        <span style="font-size:20px;">⚙️</span>
+        <div><strong style="color:#B5D4F4">.github/workflows/sync-sharepoint.yml</strong><br><span style="color:#85B7EB;font-size:13px;">El workflow de GitHub Actions (crear carpetas .github/workflows/)</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

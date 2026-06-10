@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tablero de Seguridad</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface2: #f0efeb;
+    --border: rgba(0,0,0,0.10);
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #888780;
+    --blue-dark: #042C53;
+    --blue: #185FA5;
+    --blue-mid: #378ADD;
+    --blue-light: #B5D4F4;
+    --red: #E24B4A;
+    --red-dark: #A32D2D;
+    --orange: #D85A30;
+    --orange-dark: #854F0B;
+    --green: #1D9E75;
+    --green-dark: #0F6E56;
+    --amber: #EF9F27;
+    --purple: #7F77DD;
+    --radius: 10px;
+    --radius-sm: 7px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 15px; min-height: 100vh; }
+
+  /* DROP ZONE */
+  #dropzone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; gap: 16px; padding: 2rem;
+  }
+  .drop-box {
+    border: 2px dashed var(--blue-mid); border-radius: var(--radius);
+    background: var(--surface); padding: 56px 72px; text-align: center;
+    cursor: pointer; transition: background .2s, border-color .2s; max-width: 520px; width: 100%;
+  }
+  .drop-box:hover, .drop-box.dragover { background: #e6f1fb; border-color: var(--blue); }
+  .drop-icon { font-size: 48px; margin-bottom: 12px; }
+  .drop-title { font-size: 20px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .drop-sub { font-size: 14px; color: var(--text2); }
+  .drop-btn {
+    margin-top: 16px; padding: 10px 28px; background: var(--blue); color: #fff;
+    border: none; border-radius: var(--radius-sm); font-size: 15px; cursor: pointer;
+    transition: background .2s;
+  }
+  .drop-btn:hover { background: var(--blue-dark); }
+  #fileInput { display: none; }
+
+  /* DASHBOARD */
+  #dashboard { display: none; padding: 24px 28px; max-width: 1200px; margin: 0 auto; }
+
+  .top-bar {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin-bottom: 20px; gap: 4px; text-align: center;
+  }
+  .top-left { display: flex; flex-direction: column; gap: 2px; }
+  .dash-title { font-size: 44px; font-weight: 700; color: var(--text); text-align: center; }
+  .dash-sub { font-size: 14px; color: var(--text2); text-align: center; }
+  .reload-btn {
+    padding: 8px 18px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 14px; color: var(--text2); cursor: pointer;
+    transition: background .15s;
+  }
+  .reload-btn:hover { background: var(--surface2); }
+
+  /* DÍAS SIN ACCIDENTE */
+  .dias-card {
+    background: var(--blue-dark); border-radius: var(--radius);
+    padding: 20px 28px; margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+  }
+  .dias-left {}
+  .dias-label { font-size: 13px; color: var(--blue-light); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+  .dias-num { font-size: 60px; font-weight: 700; color: #fff; line-height: 1; }
+  .dias-since { font-size: 13px; color: #85B7EB; margin-top: 4px; }
+  .dias-right { display: flex; gap: 24px; flex-wrap: wrap; }
+  .dias-stat { text-align: center; }
+  .dias-stat-val { font-size: 36px; font-weight: 700; color: #fff; line-height: 1; }
+  .dias-stat-lbl { font-size: 12px; color: var(--blue-light); margin-top: 4px; }
+  .dias-badge {
+    background: var(--green); color: #fff; font-size: 13px;
+    padding: 6px 16px; border-radius: var(--radius-sm); font-weight: 600; margin-top: 8px; display: inline-block;
+  }
+
+  /* KPI GRID */
+  .kpi-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi { background: var(--surface2); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .kpi-label { font-size: 12px; color: #1a1a18; font-weight: 700; margin-bottom: 4px; }
+  .kpi-value { font-size: 28px; font-weight: 700; line-height: 1; }
+  .kpi-sub { font-size: 12px; color: var(--text3); margin-top: 3px; }
+  .kpi.total .kpi-value { color: var(--blue); }
+  .kpi.cond .kpi-value { color: var(--red-dark); }
+  .kpi.acto-ins .kpi-value { color: var(--orange-dark); }
+  .kpi.acto-seg .kpi-value { color: var(--green-dark); }
+  .kpi.acc .kpi-value { color: var(--red-dark); }
+  .kpi.inc .kpi-value { color: var(--purple); }
+  .kpi.acc { border: 1.5px solid var(--red); }
+  .kpi.inc { border: 1.5px solid var(--purple); }
+
+  /* CHART ROWS */
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .row-donut { display: grid; grid-template-columns: 220px 1fr; gap: 14px; margin-bottom: 14px; }
+  .card {
+    background: var(--surface); border: 0.5px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 700; color: #1a1a18;
+    text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #1a1a18; font-weight: 500; }
+  .leg-sq { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+
+  /* PARTES AFECTADAS */
+  .partes-list { display: flex; flex-direction: column; gap: 8px; }
+  .parte-row { display: flex; align-items: center; gap: 10px; }
+  .parte-name { font-size: 13px; color: #1a1a18; font-weight: 600; min-width: 130px; }
+  .parte-bar-wrap { flex: 1; background: var(--surface2); border-radius: 4px; height: 12px; overflow: hidden; }
+  .parte-bar { height: 100%; border-radius: 4px; background: var(--orange); transition: width .6s ease; }
+  .parte-count { font-size: 13px; font-weight: 600; color: var(--text2); min-width: 28px; text-align: right; }
+
+  /* ESTADO */
+  .estado-list { display: flex; flex-direction: column; gap: 8px; }
+  .estado-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--surface2); border-radius: var(--radius-sm); }
+  .estado-name { font-size: 14px; color: #1a1a18; font-weight: 600; }
+  .estado-badge {
+    font-size: 12px; font-weight: 600; padding: 3px 12px;
+    border-radius: 20px; white-space: nowrap;
+  }
+  .no-data { font-size: 14px; color: var(--text3); padding: 20px 0; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- DROP ZONE -->
+<div id="dropzone">
+  <div id="autoLoadMsg" style="display:none;flex-direction:column;align-items:center;gap:14px;">
+    <div style="font-size:40px;">⏳</div>
+    <div style="font-size:18px;font-weight:600;color:#185FA5;">Cargando datos desde GitHub...</div>
+    <div style="font-size:14px;color:#888;">Conectando con la planilla de observaciones</div>
+  </div>
+  <div class="drop-box" id="dropBox">
+    <div class="drop-icon">📊</div>
+    <div class="drop-title">Tablero de Seguridad</div>
+    <div class="drop-sub">Arrastra tu planilla <strong>OBSERVACIONES SEGURIDAD.xlsx</strong><br>o haz clic para seleccionarla</div>
+    <button class="drop-btn" onclick="document.getElementById('fileInput').click()">Seleccionar archivo</button>
+  </div>
+  <p style="font-size:13px;color:#888;text-align:center;">
+    Cuando el tablero esté en GitHub Pages, cargará automáticamente.<br>
+    También puedes arrastrar la planilla actualizada para refrescar.
+  </p>
+  <input type="file" id="fileInput" accept=".xlsx,.xls">
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="top-bar">
+    <div class="dash-title">Tablero de Seguridad</div>
+    <div class="dash-sub" id="dashSub">Cargando...</div>
+    <button class="reload-btn" onclick="resetDashboard()" style="margin-top:8px;">↺ Cargar nueva planilla</button>
+  </div>
+
+  <!-- DÍAS SIN ACCIDENTE -->
+  <div class="dias-card">
+    <div class="dias-left">
+      <div class="dias-label">Días sin accidente</div>
+      <div class="dias-num" id="diasNum">0</div>
+      <div class="dias-since" id="diasSince">Desde el 1 de enero de 2026</div>
+      <div class="dias-badge" id="diasBadge">✓ Sin accidentes</div>
+    </div>
+    <div class="dias-right">
+      <div class="dias-stat">
+        <div class="dias-stat-val" id="statAcc">0</div>
+        <div class="dias-stat-lbl">Accidentes</div>
+      </div>
+      <div class="dias-stat">
+        <div class="dias-stat-val" id="statInc">0</div>
+        <div class="dias-stat-lbl">Incidentes</div>
+      </div>
+      <div class="dias-stat">
+        <div class="dias-stat-val" id="statTotal">0</div>
+        <div class="dias-stat-lbl">Total observaciones</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+
+    <div class="kpi" style="background:transparent;border:none;display:flex;align-items:center;justify-content:center;padding:8px;">
+      <img src="data:image/png;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCACXARoDASIAAhEBAxEB/8QAHAABAAMAAwEBAAAAAAAAAAAAAAUGBwIDBAEI/8QAPxAAAQMDAgMECAMFCAMBAAAAAQACAwQFEQYSITFBBxNRYRQiI3GBkaGxFTLRNkJSVcEWJHJ0gpPh8AhTYpL/xAAbAQEAAgMBAQAAAAAAAAAAAAAABQYCAwQBB//EADQRAAEDAgMGBAYCAgMBAAAAAAEAAgMEEQUhMQYSQVFhcROBkfAiobHB0eEUIzTxFjJCUv/aAAwDAQACEQMRAD8A/GSIiIiIiIiIiIiIiIiIiIiIiIiIiIiKw6E0lctW3b0OiAjiYN09Q8epE3+pPQLdtP8AZZpG1xN7+h/Eptm176k5a4+IaOAUNiWO0tA7cfm7kPupShwiorRvNybzK/NCL9S1/Z3ouspjA6w00AJzvp8sf81kfab2YVOnKeS7WqV9ZbQ72jSPaQA8s+LemfmtFDtJSVbxHm0nS/HzW6swKppmb+TgNbLNkRFYFCoiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiL9T9ltkp7Homgghb7SojFRM7q57hn6DA+CtChdDV1PcdH2qqpnh8ZpmMyOjmja4fAghTS+MVjnuqHmTW5v6r6pStY2FgZpYIuE8MNRC+CojbJDI0tex3JzTzC5oOa5gbZrfa6/JOt7T+B6ruNrGNsMxDMDA2niPocKGVn7U6+G5a/u1XTva+IzbWubyO0AfcFVhfZ6Nz3U8bn6kC/ey+V1TWtmeGaXNvVERF0rQiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIis9m0Dq67wGejstR3YIG6XEefduIz8FqfYpoOipbRDqG7Usc9ZUgPpmyDIhZ0OP4j9PitVVNxParwJTFTNBtqTp5BWnD9nfGjEk7rX4DVZD2bv1boWH8P1FZal1nleS2WHEpp3dSQ0k7Fq1vraO4UwqaCqhqYScb4nhwz4cOq9HQjoeazjtY0jm0VN/06X0FwgzLUCncWCdgHH1Rw3DnnyVYdNFidQDLZjncRoT1F8u9/JT7Y5KCC0fxtbwOvkePb5rR+QJPADiVSNWanr6+Gaz6KpfxStkY5slSwjuIG44+ufVLuPLKy/s0t1713fnC8Xaumt1MGvqd0zvaeDPj9l+gaKkpaGlZS0VPFTQRjDI427WgLOrpIsLmDXkSPGduA78T2yWNNUyYjEXNG408eJ7cu+a/OknZLrU7nmjge7icd+MkqpX2yXax1bqW60M1LI1xb67fVd7ncj8F+vl4b5abfe7bLb7nTMqIJG4IcOLfMHoQpWm2una8eOwFvTIqOqNmYSz+pxB65hfj5FP6903PpbUk9rlc6SIetBKRjvGHkff0PmoBX2GVk0YkYbg5hU2WN0Tyx4sQiIi2LBERERERERERERERERERERERERERERERERERERERERERERF6rRGyW7UcUgDmPnY1wPIguGV5VzglfDMyaN218bg5p8CDkLFwJaQF60gEEr9kwtbHDHGwANawNaByAAXNQeh7/Tak01SXKneC4sDJ2Z4skA4g/f4qcXxWWN0Tyx4sRqvq8b2yMD2nIomAcg8iEUTq2+0mnLBVXarcMRMPds3YMjzyaPeV5HG6R4YwXJ0Xr3tjaXONgFWOxKipaXTtwngGJJ7jMJOOcBjiGjy4K+rDuwPVUEN4uFnrnCN1xl7+KRxAHeDOWn3j6rcVKY7TyQ1r/E45jt+tFHYPMyWkbucMvf1RET38AohSaxr/wAl6SnEVmrw3+8udJCTn9wYI4e8lYqr7236jp7/AKt7qjfvpqFhga8OyHuyS4j48M+SoS+s4FA+CgjZJrr6m6+bYxKyWse5mn4FkREUuo1EREREREREREREREREREREREREREREUzprT1ZepvZju6dp9eV3IeQ8StAtOkbLQBpdB6VKP35uI+XJSVHhU9UN4ZN5lRdbi9PSHddm7kPusnwV8W6RU9PE3bHTxMHgGBeartNsq4yyooIHg8c7MHPjlSTtnX2ykz7KLbtMy+cZt3WKIpjWNDTW6/TUtIwsiaGkAuzzC4afsNfep9tMzbEDh8zvyt/U+SgjTSeMYQLuBtkrAKqPwRM42aRfNRS+4K1az6Qs9AxjpYfS5hzfJxGfIKdjggibtjgiY3wDApqLZ6VwvI4D5/hQU20sTTaNhPy/KwvBRbpLT08rdssET2+BYFX71o2017HOp4/Q5ich0f5fiF5Ns/K0XjcD8l7BtJC91pGFvzVN0RrC76TrjPb5A+B5HfU7/wAkgB+h81sFp7Z9OVFNuuFLV0U45ta3e0+4j+qxWvtlVp67wivp45ow4OGRlkjc8VpdPZtP1EEc8VqonRyNDmkR8CCq5JshT4s93ijde3XgVYP+Wy4Wxpj+JjtNCFP3btn03T0pdb6arrJyPVYW7Gg+ZPT3LItdazu2rq0S1zxFTRnMNMw+pH+p81aNZ6coHWKWa30EUM8J3+yZgub1H9fgsyWgbLU2DSjdF3cCc10s2lmxiEkmwBzC5RvdG9sjHFr2kFpBwQfFato3tkrbfSx0V/o3V7GcBURuAl245EHgT5rJ1dezex09Y2or66mjnhHs42yDIJ6nC3OwaLFnCCRt+vLzC1OxeTCmGdht05rUZO2fSjaVszae4PkPOEMAcPiTj6qg667WbrfaZ9Ba4fwyjeCHkOzLIPM9B5BT/wCAWP8AlFH/ALapwZaqzX8VFT0NL6HEHMLGxja9wByT48V63YSkoHtfcEkgC9z7stQ23qK5j2gEAAk2sPd1SUWz/gFj/lFH/trPu0akpaK+xxUdPFTxmna4tjbgZyeKmazCJKWLxHOBUXQ41HWS+E1pBVZRWnRmljd2+mVb3R0jXYAbzkI5jyHmtBoLRbKGNrKaihZtOcluTnxysqPBpqloeTugryuxyGleYwN5w96rFUW5y0tNNjvaaF+OWWBQl40rYaiCWZ8Aoy1hJkiO0Nx1xyXRLs/K0XY8H5flcsO0kTjZ7CO2f4WTouyoEQneIS50YcdpdzIXWoAixVjBuLoivfZzYqSpoZq+vpI5w92yISDIAHM4Vr/ALH/KKP8A21M02CSzxCTeAuoOqx6GnlMRaTbssZUzbrRHLDHJNJulkb3jYGuDfUBwS5x4NBU/2kWOlpIKevoadkEYPdyMjbhviD7/ANFFmR00cl0gjZMDSiOSMN3CNwwPWHgQM5Wh1H/HmdHJnb6c10trv5MLZIsgfry9/deO4WgRxvkgDmuaC8xlwcCzxa4HDsdVDqz1kuYvxCXdBSmldHT0+3bhzhgho6jPHKrC5qpjGuG776rppHve073voiIi5V1opHTlrkvF1io2Ha0+tI7+Fo5lRy0Hspo9tNWV52nc4RN8RjifuF24fTCpqGsOnFcGJVRpaZ0jdeHcq40VNBR0sdNTMDIoxhoH3Xy4VlLQUrqmsmbFE3hk9T4Bd6yjXt0lr77ND3pNPTuLI2g8MjmVcMQrBRQ7wGegCpWG0Lq+fdcctSVZqjtAoGOxBQzyjPMuDf1XutGsbRXzCB5fSyO/L3n5T5ZWVIq2zHaoOubEcrK0P2fpHNs0EHndW3VVDJc9dmii5y7ASOgxxPyWhWyigt1DFR0zcRxjGerj4nzVL7LmunrKuqmLpJI4mxsc7jge9X1TuFRNcHVNs3k+Quq/jEr2FtLfJgHmbarrqZoqaB888jY4mDLnOOAFVK7X1uhlLKakmqWj94u2D+qg+0m7TVF2dbWPLaenwHNH7zueSqko7EcakZKY4crcVJYbgUT4hLPnfOy0qg17bZ5QypppqYE4Ds7x8Va4JYp4WTQyNkjeMtc05BCwpXHsyuk0VyNre7MEzSWA/uuHh9V7h2MySSiObO/FeYngcUcRlgytqFe7xbqa6UElJVMDmuHquxxYehCh9DzTwQ1FkrC0VFC/Df8A6YeR9ysiqGpqpln1jb7g0NY2ePZUHHMZxn5KYq92F7ajlkex/BULR707HU3PMdx+Rkrc5rXtLHjLXDBHiCsb1NbnWu9VFIWlrA7dHnq08itlBBAIIIPEEdVSe1O3b6anubBxjPdyYHMHkSfp8Vy43TeLT741bn5cV14BVeDU+GdHZefBUCGN80rIo2lz3kNaB1K2ixUDbZaaeiaBmNnrkdXHmfms87OLb6ZfPSZGNdFSjec/xdFqC5sApt1hmPHIdl1bR1W9I2AcMz39/VRup7kLVZJ6sOxJjbF/iPL9VnOgnF+rKZ7jlzi4k/AqR7Trn39yjt0Tz3dOMvA5F5/QfdRvZ/8AtVS/6vsVzVtV42IMYNGkDzvmuqgpPAw2R51cCfK2S1krNu0yN02qKeFmNz4GNGfEuIWklZv2kymDVVNMBkxwxux44cSpTG7fxc+YUTgF/wCXlyK0G3UzaOgp6VnKKMN/VeTUt0FntEld3feOBDWt6ZPivbRzsqqSGpjILJWBwI80q6aCrp309TE2WJ4w5rgpFzSYrRG2WX2UW1wE29KLi+Y+qzwa/um7JpaQjwwf1XZqPWUVxsPolNC+GeUgTA8QG+R81I3PQNJK4voKp8HXZINw+B6KpXvTl0tIL6iDfCDgSx8W/wDCq9S7E4GOEhu08df9K3UrcKqHtdGAHDO2n+1Drsp4nTzxwsBLnuDRgZ5rrVr7M7f6Ve3Vjx6lK3cP8R4BQ9LAZ5mxjipqrqBTwulPALQ7TRtt9sp6JhJETA0k9T1+q9SKsw37frqS2F47gR900ZxiQcT7z0V+fLHThrTlcgBfOY4ZKkvcMyASVNXqhZcrXUUT8+0YdpHMO6LF3d7TTPZucx7CWuwccQt0WWdotu9Cv7pmD2VUO8bgYAPIj/vioXH6e7GzDUZH371U9s5U2e6B2hzHf39FXHvfI7c9znHxJyuKIqorhoiIiIi0rsrew2OojDgXtqC4tzxALRg/RZqrT2cXSKguz6adzWRVTQ3cTycOX3UlhEwiqml2hy9VFYzA6ajcG6jP0WnhYtqGmdR3urp35O2V2CRjIzwK2k8DhVrWOl23oiqpnsiq2NxxHCQdMnxVkxijfUwjc1aqvglcylmIkNmuWWIpefTV9hlLDbZ3YPNjcg/Fe6z6Mu1bIDUx+hw59Z0n5vgFU2UVQ926GG/ZXJ9dTMbvl4t3Uv2Tyn+/Q5GMNfjr4ZV8Wd00tNpnXApo3FlI5jY5C488jmfjxWie7iFb8IduwmI6sJBVLxpu9OJh/wBXgELJ+0GnfBqqqc8cJcSN8wRj+ir61/VVhgvlIGud3dRGD3Un9D5LOq3S18pZzEaCSXqHRDc0/FV7E8Omjmc9ou0m+XVWTCsThlgaxzgHNFs+ihVZezilfPqaKYMJbTtLy7oOg+68tBpW+Vc4i9BkgHV8o2tC0jTFkgsdCYY3CSZ5zLLjG4+HuWWF4dK+Zsj22aM81ji+JwxwOjY4FzhbLqpVZ92sPHptCzqIifqtBJABc4gADJJ6BY7q24tul9qKmNzjFnbHn+EcFM47MGU25xcfooPZ6Bz6rf4NH1yWh6Duf4jYY2ve0z0/s3gc8Dkfkpa6UjK+3T0chw2VhbnwPQrNOz26C33xsMkjWQVI7t5dyB6H/vitUW7C6gVVKA7MjI++y0YtTGkqyW5A5j33UHoq1G1WVscrA2eVxfJw4+Q+Sk7pWR2+3T1kpw2Jhd7z0+q9Ko3alcwGQ2qJxyfaS/0H3W2d7KClO7wFh3WqmjfiFYN7/wBG57e8lRaueSpqZKiU5fI4ucfeprs//aql/wBX2KgFP9n/AO1VL/q+xVLoyTUsJ5j6q81wApZAP/k/RayVmfan+0UX+Wb93LTCsz7U/wBoov8ALN+7la8d/wAQ9wqhs/8A5g7FeLTOqK2ygw7RUUx4924/lPkeiu1u1pZKtzWSSSUr3cMSN4Z944BVCDR1wqLDHcIcOmfl3cE8SzoR5+Sr9RS1NPK6KeCSORpwWuaQQoSKsrqFrQ4fCdL/AJU9NQ0Fe9xafiGtj9lt1PPBUxCWnmjmjPJzHZC5yMZJG6ORoexww5pGQQs97Loa8XGaTD20YjIfnkXdMea0NWeiqTVQiQttdVOvpRSTmNrr2WRa0tTLTe3wwMc2B4D48+B5j4FaBoW3fh2noQ7HeT+1dgY58h8lD6ppWXjW1Bb25Pcxh02eQbnd9ldQABgDAHIKPw+jayqlkboDYff00UliVc+SkhidqRc/b11XnuVU2it89W4bhEwux4noFjUNXNHdG1/rd42XvPjnK23GRyyPcvmxv/rZ/wDkLpr8PdVuaQ+270v91y4biTKJrgWb291tl6LrpKiOqpYqmIkslYHtz5qB7Qrd6dYHSsa0y0x7wE89vUf98FY8Y6YXGWNksT4pG7mPaWuHiDzXZPCJojG7iFw085gmbK3gVhKL3X6gfbbtUUb2kBjztz1b0K8K+dvYWOLXahfTGPEjQ5uhRERYrNF9aS1wc0kEHII6L4iItD0dq+OZjKC6yBkow2OY8n+APn5q6NIc0Oa4OaeRByCsIUlar5dLZwo6uRjMjLDxafLCsNFjro2hkwuOfH9qtV+z7ZXF8BseXD9LZkWZN15ew3BZSOPiY/8Aleet1pfamMsbNHAD1iZg+5SRx6lAuL+ii27O1ZNjb1/S+donDVNR/hb9lN6K1bEynZbrpJs2DEUx8OgP6qj1M81TM6aokdJI7m5xySupVxmIPiqXTx8SclZ34bHNStgl4AZreGkOaHNcHNPIg5B+KLGbXfLpbSBSVkjGD9wnLfdhTTNe3kY3RUjvH2Z4/VWCLH6dw+MEH1Vbl2cqWn4CCPRaYvkj2RsL5HNYwc3OOAFmjte3o52x0jc8vZnh9VB3S83O5uzWVckjejc4aPLCS4/A0fACT6L2HZyoc7+wgD1Vm1vqxlVE622uR3dE4mlHAPHgPJUlEVYqqqSqk35CrXSUkdJH4cY/a5Mc5j2vacOacg+BWyaZuLbpZaeq3NdJt2ygdHDmsZUhbb1dLbE6KhrZIGOOS1uOJXVhleKOQl2bSuTFsONbGA02cOa2WeVkEEk8hwyNpc4nwCxW8V0lyuc9bJkGV+QCeQ6D5L1Vuob1WUz6apuM0kT/AMzTgA/IKKW3FMTFZutYCAOfNacIwp1FvOeQXHlyRT/Z/wDtVS/6vsVALvoaupoaltTSSuimb+Vw5hRtPIIpWvOgIKlKmIywujGpBC3ErP8AXENNPrajjrJ2wU/csMj3DhjJ4KB/tXqH+aTfIfoo+5XCsuU4nrqh08oaGhzsch0U5X4xDURbjWnUHPTLzUBh2CT002+5w0Iy1z7hbZCYnQtMBa6IABpacjCPjjeQXxscR4jKxa3Xa4245o6yWEeAPD5Kdj13e2jBbSv8zH/yu2LH4HN/saR81wzbO1DXf1uBHoVprWta3a1oaB0AwvHeLpR2mlM9ZKGfws/eefABZ3Ua5vksZYx0EJI/NHHxHzKr9bV1NbMZqqd8zz1ccrCox+MNtCLnros6bZyVzrzuAHTVaToZkldJWX+pY0SVUhbF4taOitHxwscpNR3ukpmU1NcJY4mDDWgDA+i7H6p1A9jmOukxa4EEYHEH4LXTY3BDEGlpJ46ZnjxW2qwGonlLw4AcNcgNOC92oNU3N95qfQq2SOna8tjaAOAHBeD+019/mMv0UOigX1s73F2+c+pVhjoadjQ3cGXQK36Q1NcX36CGuq3SwTHYQ7AAJ5FaSsIaS1wc04IOQVMjVWoQAPxSbh5D9FK4fjIgYWTXdy9lQ+J4GaiQPgs3LPh9FYe1S3gOprnG3i72UpHXwKoilK7UF5rqV1NV18ksLsbmOAwcfBRaja+eOonMkYsDz5qVw6nlp4BFKQSOXJERFxLuREREREREREREUpSBlFbG3BscU8z5djd4yIsceI8T0XOmmbVelXCekhkfAwbY2Mw0kn8zh1A/ReCmrJqeKSJhaY5B6zXtDh7+PI+a5R188cokjEbCGbC1rAGuHg4cj8V1NmaLDhy68/v8lyOhcSTx534cvt81IQzi7U9THUQU0b4YTIyZjdm3HQ455zj3rvv1DSS1k7qBoilgLRLT+LcD12/1HRRD66d1K6mHdsje7c7YwNLvIkdPJfJK2pkrjXGUio3B29vDisjOwts4XJtn6++qwFPIH7zTYC+Xp76KeuMzaCjqnQ01M7fcJGESRhw2howF47jBAy31MkVO6He6F4Y8cWZa7IHkeY8sLxm71hcXPMUm6YzkPiaRvIwThdb7hVvknkklMhnx3m8ZBxy+XRZyVEbr/jTIrGKmkZb5565hTJp6ZlvirXQRyOgoWvEbhwe4v25I6gZXhiu88tbTvdBSAtdt4QgZB4YK8zrpWOqI5i9uY4+7a0MG3b4beWF0uqZHbcNiaWv3gtYAc/osX1Ay3Mvv1WTKZ2e+L/bop+5ytdX3Kd9LC8UMndwxtjAaMuIy4dQMfVeSKdl1pKv0mGnikgiEkcrGbORA2nHPOVHi4VXpk1VvBkmJMgLQWuzzyOS4vrZ3UpphsZGXbnBjAC4+ZHNHVLXEnhnlz5e+i8ZSuaAOItny5++qsl/ip4riyOWCBr3TtMJjZgbAOIcep8l45q6idX0j6melq4GOcXtipnMxw4E5Azx6KLmulZK5zpJGuLpe+Pqj82MZC64ayWGds0bYg5ucezGDnxHVZyVbS8loyJ98c1jHRuDAHHMDn+svJeq/Nke+KpJppIpQQySBm0OxzyOh5KUuM0MFmpYW1FJE6SiaTGacl7ic8d2McVX6mqlnjjjfsDI87WtaGjjzPDquU9bPPHGyXY4RxiNp2DIaOXFaxUNaXkcfZ4rYaZzgwHgf9cFL2dsTLvUud3UbWUjnB0jN7WnA44HNfJXxPFVcz3FW6Asjj2w7Y/Wz6xafDGPiotlwqWvc9pZudGY3eoOLT0PyXGGsnhe90ewB7drm7BtcPMcl62oaGhvf9ei8NM4uLu374XzXugvM7qljzS0e84aXdyOIzywpK1Ty17auR8NFuYWtLXRD1m54gDqVXX1Ujo2M2xtDHbgWsAJPn4pBV1EAIik2ZeH5A45HJeMqiHDeJI/S9kpA5p3QAf2rDRUlBVxNe2Idx6XUPYORcxrAWtUYyufcJIqGaKjgikka3e2INMYzzBXldcatwaBIG7ZjM3a0DDzjJ4e4L5NXTS97lsLe9xv2xgefDHJevqGEWblz65LFlM8G7s+Wemfv0XvnuTY6h1HHQU3orX7Qwsy5wHDO7nk+K7qQwU81RR0zY4qh8rmt9KZkFvRmehznio4XWq75kxELpWN2h7omlx8yccT5rjHc6tgaC9sm2QyN7xocQ48zxQVDQbk/LghpnbtgPnqfReWVrmSvY9u1zXEEeBXFcnuc97nvJc5xySepXFcZ1XcNM0REXi9REREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREREX/9k=" alt="Covisa" style="width:100%;height:100%;object-fit:contain;">
+    </div>
+    <div class="kpi total">
+      <div class="kpi-label">Total observaciones</div>
+      <div class="kpi-value" id="kTotal">0</div>
+      <div class="kpi-sub" id="kTotalSub">—</div>
+    </div>
+    <div class="kpi cond">
+      <div class="kpi-label">Condiciones inseguras</div>
+      <div class="kpi-value" id="kCond">0</div>
+      <div class="kpi-sub" id="kCondSub">—</div>
+    </div>
+    <div class="kpi acto-ins">
+      <div class="kpi-label">Actos inseguros</div>
+      <div class="kpi-value" id="kActoIns">0</div>
+      <div class="kpi-sub" id="kActoInsSub">—</div>
+    </div>
+    <div class="kpi acto-seg">
+      <div class="kpi-label">Actos seguros</div>
+      <div class="kpi-value" id="kActoSeg">0</div>
+      <div class="kpi-sub" id="kActoSegSub">—</div>
+    </div>
+    <div class="kpi acc">
+      <div class="kpi-label">Accidentes</div>
+      <div class="kpi-value" id="kAcc">0</div>
+      <div class="kpi-sub">Registrados</div>
+    </div>
+    <div class="kpi inc">
+      <div class="kpi-label">Incidentes</div>
+      <div class="kpi-value" id="kInc">0</div>
+      <div class="kpi-sub">Registrados</div>
+    </div>
+  </div>
+
+  <!-- ROW: Distribución tipo + Por área -->
+  <div class="row-donut">
+    <div class="card">
+      <div class="card-title">Distribución por tipo</div>
+      <div style="position:relative;height:170px;">
+        <canvas id="donutChart" role="img" aria-label="Distribución de observaciones por tipo">Distribución de observaciones por tipo.</canvas>
+      </div>
+      <div id="donutLegend" style="margin-top:12px;"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Observaciones por área</div>
+      <div class="legend" id="areaLegend"></div>
+      <div style="position:relative;height:220px;">
+        <canvas id="areaChart" role="img" aria-label="Observaciones por área">Observaciones por área.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW: Partes afectadas + Estado -->
+  <div class="row2">
+    <div class="card">
+      <div class="card-title">Partes afectadas</div>
+      <div id="partesContent"><div class="no-data">Sin datos de partes afectadas</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Estado de observaciones</div>
+      <div id="estadoContent"><div class="no-data">Sin datos de estado</div></div>
+    </div>
+  </div>
+
+  <!-- ROW: Top observadores + Instructivo -->
+  <div class="row2">
+    <div class="card">
+      <div class="card-title">Top observadores</div>
+      <div style="position:relative;height:230px;">
+        <canvas id="obsChart" role="img" aria-label="Top observadores">Top observadores.</canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Instructivo de trabajo</div>
+      <div style="position:relative;height:155px;">
+        <canvas id="instrChart" role="img" aria-label="Instructivo de trabajo">Instructivo de trabajo.</canvas>
+      </div>
+      <div id="instrLegend" style="margin-top:10px;"></div>
+      <div style="margin-top:14px;padding-top:12px;border-top:0.5px solid var(--border);">
+        <div style="font-size:12px;color:var(--text3);margin-bottom:3px;">Área con más observaciones</div>
+        <div style="font-size:22px;font-weight:700;color:var(--text);" id="topArea">—</div>
+        <div style="font-size:13px;color:var(--text3);margin-top:2px;" id="topAreaSub">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CONFIGURACIÓN: URL del Excel en GitHub (raw)
+// Cuando el tablero esté alojado en GitHub Pages, esta URL
+// apunta al archivo .xlsx en el mismo repositorio.
+// Formato: https://raw.githubusercontent.com/USUARIO/REPO/main/OBSERVACIONES_SEGURIDAD.xlsx
+// ============================================================
+const EXCEL_URL = (() => {
+  // Si estamos en GitHub Pages, carga automáticamente el xlsx del mismo repo
+  const loc = window.location.href;
+  if (loc.includes('github.io')) {
+    // Construye la raw URL desde la Pages URL
+    // ej: https://USUARIO.github.io/REPO/ → https://raw.githubusercontent.com/USUARIO/REPO/main/OBSERVACIONES_SEGURIDAD.xlsx
+    const match = loc.match(/https:\/\/([^.]+)\.github\.io\/([^\/]+)/);
+    if (match) return `https://raw.githubusercontent.com/${match[1]}/${match[2]}/main/OBSERVACIONES_SEGURIDAD.xlsx`;
+  }
+  // Si estás probando localmente o en otra URL, pon aquí la URL directa:
+  // return 'https://raw.githubusercontent.com/TU_USUARIO/TU_REPO/main/OBSERVACIONES_SEGURIDAD.xlsx';
+  return null;
+})();
+
+let charts = {};
+const CHART_TEXT_COLOR = '#1a1a18';
+
+function normalize(str) {
+  return (str || '').toString().trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function findCol(headers, keyword) {
+  const kw = normalize(keyword);
+  return headers.find(h => normalize(h).includes(kw)) || null;
+}
+
+function pct(n, total) {
+  if (!total) return '0%';
+  return Math.round(n / total * 100) + '%';
+}
+
+function destroyCharts() {
+  Object.values(charts).forEach(c => { try { c.destroy(); } catch(e){} });
+  charts = {};
+}
+
+function resetDashboard() {
+  destroyCharts();
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('dropzone').style.display = 'flex';
+}
+
+function processFile(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'binary', cellDates: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      if (!raw.length) { alert('El archivo está vacío.'); return; }
+      renderDashboard(raw);
+    } catch(err) {
+      alert('Error al leer el archivo: ' + err.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+}
+
+async function loadFromUrl(url) {
+  const autoMsg = document.getElementById('autoLoadMsg');
+  const dropBox = document.getElementById('dropBox');
+  autoMsg.style.display = 'flex';
+  dropBox.style.display = 'none';
+  try {
+    const res = await fetch(url + '?nocache=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = await res.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const raw = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    if (!raw.length) throw new Error('El archivo está vacío.');
+    renderDashboard(raw);
+  } catch(err) {
+    autoMsg.style.display = 'none';
+    dropBox.style.display = 'block';
+    const errDiv = document.createElement('div');
+    errDiv.style.cssText = 'color:#A32D2D;font-size:13px;margin-top:10px;';
+    errDiv.textContent = '⚠ No se pudo cargar desde GitHub: ' + err.message + '. Carga el archivo manualmente.';
+    dropBox.appendChild(errDiv);
+  }
+}
+
+function renderDashboard(data) {
+  destroyCharts();
+  const headers = Object.keys(data[0]);
+
+  const colTipo    = findCol(headers, 'tipo');
+  const colArea    = findCol(headers, 'area');
+  const colObs     = findCol(headers, 'observador');
+  const colInstr   = findCol(headers, 'instructivo');
+  const colPartes  = findCol(headers, 'partes');
+  const colEstado  = findCol(headers, 'estado');
+  const colFecha   = findCol(headers, 'fecha');
+
+  const total = data.length;
+
+  // Tipo counts
+  const tipos = {};
+  data.forEach(r => {
+    const t = (r[colTipo] || '').trim();
+    if (t) tipos[t] = (tipos[t] || 0) + 1;
+  });
+
+  const condIns   = tipos['Condición Insegura'] || tipos['Condicion Insegura'] || 0;
+  const actoIns   = tipos['Acto Inseguro'] || 0;
+  const actoSeg   = tipos['Acto Seguro'] || 0;
+  const accidente = Object.entries(tipos).filter(([k]) => normalize(k).includes('accident')).reduce((s,[,v])=>s+v,0);
+  const incidente = Object.entries(tipos).filter(([k]) => normalize(k).includes('incident')).reduce((s,[,v])=>s+v,0);
+
+  // Dates
+  let minDate = null, maxDate = null;
+  if (colFecha) {
+    data.forEach(r => {
+      let d = r[colFecha];
+      if (d) {
+        if (typeof d === 'string') d = new Date(d);
+        if (d instanceof Date && !isNaN(d)) {
+          if (!minDate || d < minDate) minDate = d;
+          if (!maxDate || d > maxDate) maxDate = d;
+        }
+      }
+    });
+  }
+
+  // Days without accident
+  const today = new Date(); today.setHours(0,0,0,0);
+  const startYear = new Date('2026-01-01');
+  let lastAccDate = null;
+  if (accidente > 0 && colFecha) {
+    data.forEach(r => {
+      const t = (r[colTipo] || '').trim();
+      if (normalize(t).includes('accident')) {
+        let d = r[colFecha];
+        if (typeof d === 'string') d = new Date(d);
+        if (d instanceof Date && !isNaN(d)) {
+          if (!lastAccDate || d > lastAccDate) lastAccDate = d;
+        }
+      }
+    });
+  }
+  const refDate = lastAccDate ? lastAccDate : startYear;
+  const diasSinAcc = Math.floor((today - refDate) / 86400000);
+
+  // Subtitle
+  const fmt = d => d ? d.toLocaleDateString('es-CL', {day:'numeric',month:'short',year:'numeric'}) : '?';
+  document.getElementById('dashSub').textContent =
+    'Observaciones registradas · ' + fmt(minDate) + ' – ' + fmt(maxDate) + ' · Actualizado: ' + fmt(today);
+
+  // Days panel
+  document.getElementById('diasNum').textContent = diasSinAcc;
+  document.getElementById('statAcc').textContent = accidente;
+  document.getElementById('statInc').textContent = incidente;
+  document.getElementById('statTotal').textContent = total;
+  if (accidente > 0) {
+    document.getElementById('diasBadge').textContent = '⚠ ' + accidente + ' accidente(s) registrado(s)';
+    document.getElementById('diasBadge').style.background = '#E24B4A';
+    if (lastAccDate) {
+      document.getElementById('diasSince').textContent = 'Desde el ' + lastAccDate.toLocaleDateString('es-CL',{day:'numeric',month:'long',year:'numeric'});
+    }
+  } else {
+    document.getElementById('diasBadge').textContent = '✓ Sin accidentes';
+    document.getElementById('diasBadge').style.background = '#1D9E75';
+    document.getElementById('diasSince').textContent = 'Desde el 1 de enero de 2026';
+  }
+
+  // KPIs
+  document.getElementById('kTotal').textContent = total;
+  document.getElementById('kTotalSub').textContent = (minDate && maxDate) ? Math.round((maxDate - minDate) / 86400000) + ' días de registro' : '—';
+  document.getElementById('kCond').textContent = condIns;
+  document.getElementById('kCondSub').textContent = pct(condIns, total) + ' del total';
+  document.getElementById('kActoIns').textContent = actoIns;
+  document.getElementById('kActoInsSub').textContent = pct(actoIns, total) + ' del total';
+  document.getElementById('kActoSeg').textContent = actoSeg;
+  document.getElementById('kActoSegSub').textContent = pct(actoSeg, total) + ' del total';
+  document.getElementById('kAcc').textContent = accidente;
+  document.getElementById('kInc').textContent = incidente;
+
+  // PARTES AFECTADAS
+  const partesDiv = document.getElementById('partesContent');
+  if (colPartes) {
+    const partesCnt = {};
+    data.forEach(r => {
+      const p = (r[colPartes] || '').toString().trim();
+      if (p && p !== '' && p !== '-' && p !== 'N/A' && p !== 'NO APLICA') {
+        // may have multiple separated by comma/semicolon
+        p.split(/[,;\/]/).forEach(pp => {
+          const clean = pp.trim();
+          if (clean) partesCnt[clean] = (partesCnt[clean] || 0) + 1;
+        });
+      }
+    });
+    const sorted = Object.entries(partesCnt).sort((a,b) => b[1]-a[1]).slice(0,10);
+    if (sorted.length) {
+      const maxVal = sorted[0][1];
+      partesDiv.innerHTML = '<div class="partes-list">' +
+        sorted.map(([name, cnt]) =>
+          `<div class="parte-row">
+            <span class="parte-name">${name}</span>
+            <div class="parte-bar-wrap"><div class="parte-bar" style="width:${Math.round(cnt/maxVal*100)}%"></div></div>
+            <span class="parte-count">${cnt}</span>
+          </div>`
+        ).join('') + '</div>';
+    } else {
+      partesDiv.innerHTML = '<div class="no-data">Sin datos en "Partes afectadas"</div>';
+    }
+  } else {
+    partesDiv.innerHTML = '<div class="no-data">Columna "Partes afectadas" no encontrada</div>';
+  }
+
+  // ESTADO
+  const estadoDiv = document.getElementById('estadoContent');
+  const estadoColors = {
+    'cerrado': '#1D9E75', 'completado': '#1D9E75', 'finalizado': '#1D9E75',
+    'abierto': '#E24B4A', 'pendiente': '#D85A30', 'en proceso': '#EF9F27',
+    'en progreso': '#EF9F27', 'en curso': '#EF9F27',
+  };
+  if (colEstado) {
+    const estadoCnt = {};
+    data.forEach(r => {
+      const s = (r[colEstado] || '').toString().trim();
+      if (s && s !== '' && s !== '-') estadoCnt[s] = (estadoCnt[s] || 0) + 1;
+    });
+    const sortedE = Object.entries(estadoCnt).sort((a,b) => b[1]-a[1]);
+    if (sortedE.length) {
+      estadoDiv.innerHTML = '<div class="estado-list">' +
+        sortedE.map(([name, cnt]) => {
+          const key = normalize(name);
+          const bgColor = Object.entries(estadoColors).find(([k]) => key.includes(k))?.[1] || '#888780';
+          return `<div class="estado-row">
+            <span class="estado-name">${name}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:14px;font-weight:600;color:#444">${cnt}</span>
+              <span class="estado-badge" style="background:${bgColor}22;color:${bgColor};border:1px solid ${bgColor}55;">${pct(cnt, total)}</span>
+            </div>
+          </div>`;
+        }).join('') + '</div>';
+    } else {
+      estadoDiv.innerHTML = '<div class="no-data">Sin datos en "Estado"</div>';
+    }
+  } else {
+    estadoDiv.innerHTML = '<div class="no-data">Columna "Estado" no encontrada</div>';
+  }
+
+  // AREAS normalized
+  const areaCnt = {};
+  if (colArea) {
+    data.forEach(r => {
+      let a = (r[colArea] || '').toString().trim();
+      if (!a) return;
+      const aliases = {
+        'produccion': 'Producción', 'producción ': 'Producción', 'prouccion': 'Producción',
+        'enrrollado': 'Enrollado', 'enrollado': 'Enrollado',
+        'area comun': 'Área Común', 'área comun': 'Área Común',
+      };
+      const key = normalize(a);
+      const mapped = Object.entries(aliases).find(([k]) => key === k);
+      a = mapped ? mapped[1] : a.charAt(0).toUpperCase() + a.slice(1);
+      areaCnt[a] = (areaCnt[a] || 0) + 1;
+    });
+  }
+  const topAreaEntry = Object.entries(areaCnt).sort((a,b)=>b[1]-a[1])[0];
+  if (topAreaEntry) {
+    document.getElementById('topArea').textContent = topAreaEntry[0];
+    document.getElementById('topAreaSub').textContent = topAreaEntry[1] + ' de ' + total + ' — ' + pct(topAreaEntry[1], total) + ' del total';
+  }
+
+  // Area stacked by tipo
+  const COLORS = {
+    'Condición Insegura': '#E24B4Acc', 'Condicion Insegura': '#E24B4Acc',
+    'Acto Inseguro': '#D85A30cc',
+    'Acto Seguro': '#1D9E75cc',
+    'Accidente': '#185FA5cc',
+    'Incidente': '#7F77DDcc',
+  };
+  const areasSorted = Object.entries(areaCnt).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const areaLabels = areasSorted.map(([k])=>k);
+  const tipoKeys = Object.keys(tipos).filter(t => tipos[t] > 0);
+
+  const areaByTipo = {};
+  tipoKeys.forEach(t => areaByTipo[t] = new Array(areaLabels.length).fill(0));
+  if (colArea && colTipo) {
+    data.forEach(r => {
+      let a = (r[colArea] || '').toString().trim();
+      const t = (r[colTipo] || '').trim();
+      const key = normalize(a);
+      const aliases = {'produccion':'Producción','producción ':'Producción','prouccion':'Producción','enrrollado':'Enrollado','enrollado':'Enrollado','area comun':'Área Común','área comun':'Área Común'};
+      const mapped = Object.entries(aliases).find(([k]) => key === k);
+      a = mapped ? mapped[1] : a.charAt(0).toUpperCase() + a.slice(1);
+      const ai = areaLabels.indexOf(a);
+      if (ai >= 0 && areaByTipo[t] !== undefined) areaByTipo[t][ai]++;
+    });
+  }
+
+  const areaDatasets = tipoKeys.map(t => ({
+    label: t,
+    data: areaByTipo[t],
+    backgroundColor: COLORS[t] || '#88888888',
+  }));
+
+  const legendHTML = tipoKeys.map(t =>
+    `<span class="leg"><span class="leg-sq" style="background:${(COLORS[t]||'#888').slice(0,7)};"></span>${t}</span>`
+  ).join('');
+  document.getElementById('areaLegend').innerHTML = legendHTML;
+  document.getElementById('donutLegend').innerHTML = tipoKeys.map(t =>
+    `<div class="leg" style="margin-bottom:5px;"><span class="leg-sq" style="background:${(COLORS[t]||'#888').slice(0,7)};"></span>${t} — ${tipos[t]} (${pct(tipos[t],total)})</div>`
+  ).join('');
+
+  // Instructivo
+  let instrSi = 0, instrNo = 0;
+  if (colInstr) {
+    data.forEach(r => {
+      const v = normalize(r[colInstr] || '');
+      if (v.includes('si') || v.includes('sí') || v === 'true') instrSi++;
+      else instrNo++;
+    });
+  }
+  document.getElementById('instrLegend').innerHTML =
+    `<div class="leg" style="margin-bottom:5px;"><span class="leg-sq" style="background:#E24B4A;"></span>Sin instructivo — ${instrNo} (${pct(instrNo, total)})</div>` +
+    `<div class="leg"><span class="leg-sq" style="background:#1D9E75;"></span>Con instructivo — ${instrSi} (${pct(instrSi, total)})</div>`;
+
+  // Observadores
+  const obsCnt = {};
+  if (colObs) {
+    data.forEach(r => {
+      let o = (r[colObs] || '').toString().trim();
+      if (!o) return;
+      obsCnt[o] = (obsCnt[o] || 0) + 1;
+    });
+  }
+  const topObs = Object.entries(obsCnt).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const obsLabels = topObs.map(([k])=>{
+    const p = k.split(' ');
+    return p.length > 1 ? p[0][0]+'. '+p.slice(1).join(' ') : k;
+  });
+  const obsData = topObs.map(([,v])=>v);
+  const obsColors = ['#042C53','#0C447C','#185FA5','#378ADD','#378ADD','#85B7EB','#85B7EB','#B5D4F4'];
+
+  // RENDER CHARTS
+  Chart.defaults.color = CHART_TEXT_COLOR;
+  Chart.defaults.font = { size: 13, family: "-apple-system,'Segoe UI',sans-serif" };
+  document.getElementById('dropzone').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+
+  charts.donut = new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: tipoKeys,
+      datasets: [{ data: tipoKeys.map(t=>tipos[t]), backgroundColor: tipoKeys.map(t=>(COLORS[t]||'#888').slice(0,7)), borderWidth: 2, borderColor: 'transparent' }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + c.raw } } } }
+  });
+
+  charts.area = new Chart(document.getElementById('areaChart'), {
+    type: 'bar',
+    data: { labels: areaLabels, datasets: areaDatasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 13 }, color: '#1a1a18' }, grid: { display: false } },
+        y: { stacked: true, ticks: { font: { size: 13 }, color: '#1a1a18' }, grid: { color: 'rgba(128,128,128,0.12)' } }
+      },
+      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } }
+    }
+  });
+
+  charts.obs = new Chart(document.getElementById('obsChart'), {
+    type: 'bar',
+    data: { labels: obsLabels, datasets: [{ data: obsData, backgroundColor: obsColors.slice(0, obsLabels.length), borderRadius: 4 }] },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { font: { size: 13 }, stepSize: 1, color: '#1a1a18' }, grid: { color: 'rgba(128,128,128,0.12)' } },
+        y: { ticks: { font: { size: 13 }, color: '#1a1a18' }, grid: { display: false } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  charts.instr = new Chart(document.getElementById('instrChart'), {
+    type: 'doughnut',
+    data: { labels: ['Sin instructivo', 'Con instructivo'], datasets: [{ data: [instrNo, instrSi], backgroundColor: ['#E24B4A', '#1D9E75'], borderWidth: 2, borderColor: 'transparent' }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { display: false } } }
+  });
+}
+
+// AUTO-LOAD desde GitHub Pages al abrir la página
+window.addEventListener('load', () => {
+  if (EXCEL_URL) loadFromUrl(EXCEL_URL);
+});
+
+// DRAG AND DROP
+const dropBox = document.getElementById('dropBox');
+const fileInput = document.getElementById('fileInput');
+
+dropBox.addEventListener('dragover', e => { e.preventDefault(); dropBox.classList.add('dragover'); });
+dropBox.addEventListener('dragleave', () => dropBox.classList.remove('dragover'));
+dropBox.addEventListener('drop', e => {
+  e.preventDefault();
+  dropBox.classList.remove('dragover');
+  const f = e.dataTransfer.files[0];
+  if (f) processFile(f);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+dropBox.addEventListener('click', e => {
+  if (e.target.tagName !== 'BUTTON') fileInput.click();
+});
+</script>
+</body>
+</html>

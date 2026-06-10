@@ -1,0 +1,32 @@
+name: Sync Excel desde SharePoint
+
+# Se activa cuando Power Automate llama al webhook de GitHub (repository_dispatch)
+# O manualmente desde la pestaña Actions en GitHub
+on:
+  repository_dispatch:
+    types: [sharepoint-update]
+  workflow_dispatch:
+
+jobs:
+  commit-excel:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      # El archivo Excel llega en el payload del evento de Power Automate (base64)
+      - name: Guardar Excel recibido desde Power Automate
+        if: github.event_name == 'repository_dispatch'
+        run: |
+          echo "${{ github.event.client_payload.file_base64 }}" | base64 --decode > OBSERVACIONES_SEGURIDAD.xlsx
+
+      - name: Commit y push del Excel actualizado
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add OBSERVACIONES_SEGURIDAD.xlsx
+          git diff --cached --quiet || git commit -m "🔄 Actualización automática desde SharePoint - $(date '+%Y-%m-%d %H:%M')"
+          git push
